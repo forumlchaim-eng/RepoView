@@ -1,0 +1,23 @@
+{
+	"id": "nodebb-plugin-repoview",
+	"url": "https://github.com/forumlchaim-eng/RepoView",
+	"library": "./library.js",
+	"hooks": [
+		{ "hook": "static:app.load", "method": "init" },
+		{ "hook": "filter:admin.header.build", "method": "addAdminNav" },
+		{ "hook": "filter:composer.formatting", "method": "composerFormatting" },
+		{ "hook": "filter:parse.post", "method": "parsePost", "priority": 15 },
+		{ "hook": "action:post.save", "method": "onPostSave" },
+		{ "hook": "action:post.edit", "method": "onPostEdit" },
+		{ "hook": "action:post.purge", "method": "onPostPurge" },
+		{ "hook": "action:settings.set", "method": "onSettingsSet" }
+	],
+	"scripts": ["public/client.js"],
+	"scss": ["public/repoview.scss"],
+	"modules": {
+		"../admin/plugins/repoview.js": "public/admin.js"
+	},
+	"templates": "templates",
+	"languages": "languages",
+	"defaultLang": "en-GB"
+}

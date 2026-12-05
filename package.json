@@ -1,0 +1,19 @@
+{
+	"name": "nodebb-plugin-repoview",
+	"version": "0.1.0",
+	"description": "Embed a public GitHub project in a NodeBB post: details, open issues and a resolved-items tab, served from a server-side cache.",
+	"main": "library.js",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/forumlchaim-eng/RepoView.git"
+	},
+	"keywords": ["nodebb", "plugin", "github", "issues", "embed", "rtl", "hebrew"],
+	"license": "MIT",
+	"engines": { "node": ">=20" },
+	"scripts": {
+		"test": "node --test"
+	},
+	"nbbpm": {
+		"compatibility": "^4.0.0"
+	}
+}
