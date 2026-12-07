@@ -12,7 +12,7 @@
 		{ "hook": "action:post.purge", "method": "onPostPurge" },
 		{ "hook": "action:settings.set", "method": "onSettingsSet" }
 	],
-	"scripts": ["public/client.js"],
+	"scripts": ["public/client.js", "public/debug.js"],
 	"scss": ["public/repoview.scss"],
 	"modules": {
 		"../admin/plugins/repoview.js": "public/admin.js"
