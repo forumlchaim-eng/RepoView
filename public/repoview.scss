@@ -1,0 +1,73 @@
+.repoview-embed {
+	display: inline-block;
+	max-width: 100%;
+}
+
+div.repoview-embed {
+	display: block;
+}
+
+.repoview-open {
+	background: #000;
+	border: 1px solid #000;
+	color: #fff;
+	font-weight: 600;
+
+	&:hover,
+	&:focus,
+	&:active {
+		background: #262626;
+		border-color: #262626;
+		color: #fff;
+	}
+}
+
+[data-bs-theme="dark"] .repoview-open {
+	border-color: rgba(255, 255, 255, 0.35);
+}
+
+.repoview-modal {
+	.modal-body {
+		max-height: 70vh;
+		overflow-y: auto;
+	}
+
+	.repoview-card {
+		border: 1px solid var(--bs-border-color);
+		border-inline-start-width: 4px;
+		border-radius: 0.5rem;
+		margin-bottom: 0.75rem;
+		padding: 0.75rem 1rem;
+	}
+
+	.repoview-card-open {
+		border-inline-start-color: var(--bs-warning);
+	}
+
+	.repoview-card-fixed {
+		border-inline-start-color: var(--bs-success);
+	}
+
+	.repoview-card-duplicate,
+	.repoview-card-wontfix,
+	.repoview-card-other {
+		border-inline-start-color: var(--bs-secondary);
+	}
+
+	.repoview-card-manual {
+		border-inline-start-color: var(--bs-info);
+	}
+
+	.repoview-tabs .nav-link {
+		align-items: center;
+		display: flex;
+		gap: 0.4rem;
+		white-space: nowrap;
+	}
+}
+
+@media (max-width: 575.98px) {
+	.repoview-modal .modal-dialog {
+		margin: 0.5rem;
+	}
+}
