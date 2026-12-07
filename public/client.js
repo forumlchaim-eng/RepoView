@@ -45,9 +45,10 @@
 		}
 	}
 
+	// Rejects (instead of hanging forever) when a module cannot be loaded.
 	function load(deps) {
-		return new Promise((resolve) => {
-			require(deps, (...mods) => resolve(mods));
+		return new Promise((resolve, reject) => {
+			require(deps, (...mods) => resolve(mods), reject);
 		});
 	}
 
@@ -56,6 +57,45 @@
 		return new Promise((resolve) => {
 			translator.translate(text, resolve);
 		});
+	}
+
+	/**
+	 * Dialogs: NodeBB 4 exposes them through the "modals" module (a wrapper around
+	 * bootbox); older versions expose "bootbox" directly. Both accept the same options.
+	 */
+	async function dialogImpl(method) {
+		try {
+			const [modals] = await load(['modals']);
+			if (modals && typeof modals[method] === 'function') {
+				return modals;
+			}
+		} catch (err) {
+			console.warn('[repoview] "modals" module not available, trying "bootbox"', err);
+		}
+		const [bootbox] = await load(['bootbox']);
+		return bootbox;
+	}
+
+	async function openDialog(opts) {
+		const impl = await dialogImpl('dialog');
+		return await impl.dialog(opts);
+	}
+
+	async function confirmDialog(message) {
+		const impl = await dialogImpl('confirm');
+		return new Promise((resolve) => {
+			impl.confirm({ message, callback: resolve });
+		});
+	}
+
+	async function showError(err) {
+		console.error('[repoview]', err);
+		try {
+			const [alerts] = await load(['alerts']);
+			alerts.error(err && err.message ? err.message : String(err));
+		} catch (e) {
+			// nothing else we can do
+		}
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -236,13 +276,13 @@
 	}
 
 	async function openProject(key) {
-		const [bootbox, api, alerts] = await load(['bootbox', 'api', 'alerts']);
+		const [api, alerts] = await load(['api', 'alerts']);
 		const [title, loading] = await Promise.all([
 			translate('[[repoview:modal-title]]'),
 			translate('[[repoview:loading]]'),
 		]);
 		const state = { data: null, tab: 'details', editing: null };
-		const dlg = bootbox.dialog({
+		const dlg = await openDialog({
 			title: esc(title),
 			message: `<div class="repoview-body"><p class="text-center text-muted py-4">${esc(loading)}</p></div>`,
 			size: 'large',
@@ -311,16 +351,18 @@
 		}));
 		dlg.on('click', '[data-rv="delete"]', (e) => {
 			const id = parseInt($(e.currentTarget).attr('data-id'), 10);
-			translate('[[repoview:manual-delete-confirm]]').then((msg) => {
-				bootbox.confirm(esc(msg), (ok) => {
-					if (ok) {
-						run(async () => {
-							state.data = await api.del(`${API}/${key}/manual/${id}`, {});
-							await render();
-						});
+			translate('[[repoview:manual-delete-confirm]]')
+				.then(msg => confirmDialog(esc(msg)))
+				.then((ok) => {
+					if (!ok) {
+						return null;
 					}
-				});
-			});
+					return run(async () => {
+						state.data = await api.del(`${API}/${key}/manual/${id}`, {});
+						await render();
+					});
+				})
+				.catch(showError);
 		});
 
 		await reload();
@@ -353,11 +395,9 @@
 	}
 
 	async function openInsertDialog(textarea) {
-		const [bootbox, api, alerts] = await load(['bootbox', 'api', 'alerts']);
-		const [title, confirmLabel, cancelLabel, message] = await Promise.all([
+		const [api, alerts] = await load(['api', 'alerts']);
+		const [title, message] = await Promise.all([
 			translate('[[repoview:insert-title]]'),
-			translate('[[repoview:insert-confirm]]'),
-			translate('[[repoview:insert-cancel]]'),
 			translate(`<div class="repoview-insert">
 				<label class="form-label" for="repoview-url">[[repoview:insert-url-label]]</label>
 				<div class="input-group">
@@ -365,40 +405,28 @@
 					<button type="button" class="btn btn-outline-secondary" data-rv="check">[[repoview:insert-check]]</button>
 				</div>
 				<div class="repoview-preview mt-3" aria-live="polite"></div>
+				<div class="d-flex justify-content-end gap-2 mt-4">
+					<button type="button" class="btn btn-link" data-rv="insert-cancel">[[repoview:insert-cancel]]</button>
+					<button type="button" class="btn btn-dark" data-rv="insert-confirm" disabled>[[repoview:insert-confirm]]</button>
+				</div>
 			</div>`),
 		]);
 
 		let verified = null;
-		const dlg = bootbox.dialog({
+		const dlg = await openDialog({
 			title: esc(title),
 			message,
-			buttons: {
-				cancel: { label: esc(cancelLabel), className: 'btn-link' },
-				confirm: {
-					label: esc(confirmLabel),
-					className: 'btn-dark disabled',
-					callback: () => {
-						if (!verified) {
-							return false;
-						}
-						if (!insertToken(textarea, verified.key)) {
-							translate('[[repoview:insert-already]]').then(msg => alerts.alert({
-								type: 'info', title: '', message: esc(msg), timeout: 4000,
-							}));
-						}
-						return true;
-					},
-				},
-			},
+			onEscape: true,
+			backdrop: true,
 		});
 
 		const $url = dlg.find('#repoview-url');
 		const $preview = dlg.find('.repoview-preview');
-		const $accept = dlg.find('.bootbox-accept');
+		const $confirm = dlg.find('[data-rv="insert-confirm"]');
 
 		function setVerified(info) {
 			verified = info;
-			$accept.toggleClass('disabled', !info);
+			$confirm.prop('disabled', !info);
 		}
 
 		async function check() {
@@ -418,7 +446,22 @@
 			}
 		}
 
-		dlg.on('click', '[data-rv="check"]', check);
+		dlg.on('click', '[data-rv="check"]', () => {
+			check().catch(showError);
+		});
+		dlg.on('click', '[data-rv="insert-cancel"]', () => dlg.modal('hide'));
+		dlg.on('click', '[data-rv="insert-confirm"]', () => {
+			if (!verified) {
+				return;
+			}
+			const inserted = insertToken(textarea, verified.key);
+			dlg.modal('hide');
+			if (!inserted) {
+				translate('[[repoview:insert-already]]').then(msg => alerts.alert({
+					type: 'info', title: '', message: esc(msg), timeout: 4000,
+				}));
+			}
+		});
 		$url.on('input', () => {
 			if (verified) {
 				setVerified(null);
@@ -428,10 +471,11 @@
 		$url.on('keydown', (e) => {
 			if (e.key === 'Enter') {
 				e.preventDefault();
-				check();
+				check().catch(showError);
 			}
 		});
 		dlg.on('shown.bs.modal', () => $url.trigger('focus'));
+		setTimeout(() => $url.trigger('focus'), 400);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -441,10 +485,7 @@
 	$(document).on('click', '[data-repoview-open]', function (e) {
 		e.preventDefault();
 		const key = $(this).attr('data-repoview-open');
-		openProject(key).catch(async (err) => {
-			const [alerts] = await load(['alerts']);
-			alerts.error(err);
-		});
+		openProject(key).catch(showError);
 	});
 
 	function localizeButtons() {
@@ -457,21 +498,24 @@
 			if (text && !text.startsWith('[[') && text !== 'repoview:view-status') {
 				$labels.text(text);
 			}
-		});
+		}).catch(() => {});
 	}
 
+	// The composer calls this with (textarea, selectionStart, selectionEnd, event).
 	function registerComposerButton() {
 		require(['composer/formatting'], (formatting) => {
 			formatting.addButtonDispatch('repoview', (textarea) => {
-				openInsertDialog(textarea);
+				openInsertDialog(textarea).catch(showError);
 			});
-		});
+		}, showError);
 	}
 
 	require(['hooks'], (hooks) => {
 		hooks.on('action:ajaxify.end', localizeButtons);
 		hooks.on('action:posts.loaded', localizeButtons);
+		// fired through the hooks module by the default composer
 		hooks.on('action:composer.enhanced', registerComposerButton);
-		hooks.on('action:composer.loaded', registerComposerButton);
 	});
+	// fired as a plain jQuery event by the default composer
+	$(window).on('action:composer.loaded', registerComposerButton);
 }());
