@@ -1,6 +1,6 @@
 'use strict';
 
-/* global $, require, config */
+/* global $, require, config, app */
 
 (function () {
 	const API = '/plugins/repoview';
@@ -45,11 +45,11 @@
 		}
 	}
 
+	// NodeBB's webpack build refuses require() calls with a non-literal module list,
+	// so modules are loaded through app.require() (a Promise), like the core plugins do.
 	// Rejects (instead of hanging forever) when a module cannot be loaded.
 	function load(deps) {
-		return new Promise((resolve, reject) => {
-			require(deps, (...mods) => resolve(mods), reject);
-		});
+		return Promise.all(deps.map(dep => app.require(dep)));
 	}
 
 	async function translate(text) {
@@ -510,12 +510,9 @@
 		}, showError);
 	}
 
-	require(['hooks'], (hooks) => {
-		hooks.on('action:ajaxify.end', localizeButtons);
-		hooks.on('action:posts.loaded', localizeButtons);
-		// fired through the hooks module by the default composer
-		hooks.on('action:composer.enhanced', registerComposerButton);
-	});
-	// fired as a plain jQuery event by the default composer
+	// The default composer fires this as a jQuery event on window (same as the Poll plugin uses).
+	$(window).on('action:composer.enhanced', registerComposerButton);
 	$(window).on('action:composer.loaded', registerComposerButton);
+	$(window).on('action:ajaxify.end', localizeButtons);
+	$(window).on('action:posts.loaded', localizeButtons);
 }());
