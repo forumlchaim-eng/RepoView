@@ -109,6 +109,10 @@
 			'';
 	}
 
+	function fullButton(number) {
+		return `<button type="button" class="btn btn-sm btn-outline-secondary" data-rv="view-issue" data-number="${Number(number)}"><i class="fa fa-expand"></i> [[repoview:issue-view-full]]</button>`;
+	}
+
 	function syncNotice(d) {
 		const s = d.sync.status;
 		if (!d.sync.lastSync) {
@@ -162,16 +166,20 @@
 	}
 
 	function openTab(d) {
+		const head = '<div class="mb-3"><button type="button" class="btn btn-sm btn-primary" data-rv="new-issue"><i class="fa fa-plus"></i> [[repoview:issue-new]]</button></div>';
 		if (!d.open.length) {
-			return '<p class="text-center text-muted py-4">[[repoview:empty-open]]</p>';
+			return `${head}<p class="text-center text-muted py-4">[[repoview:empty-open]]</p>`;
 		}
-		return d.open.map(i => `<div class="repoview-card repoview-card-open">
+		return head + d.open.map(i => `<div class="repoview-card repoview-card-open">
 			<div class="d-flex justify-content-between align-items-start gap-2">
 				<h6 class="mb-1">${esc(i.title)}</h6>
 				<span class="badge text-bg-secondary flex-shrink-0">[[repoview:issue-number, ${Number(i.number)}]]</span>
 			</div>
 			${i.summary ? `<p class="mb-2 text-muted small">${esc(i.summary)}</p>` : ''}
-			${linkButton(i.url)}
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				${fullButton(i.number)}
+				${linkButton(i.url)}
+			</div>
 		</div>`).join('');
 	}
 
@@ -214,16 +222,18 @@
 			${item.summary ? `<p class="mb-2 text-muted small">${esc(item.summary)}</p>` : ''}
 			<div class="d-flex flex-wrap align-items-center gap-2">
 				<small class="text-muted me-auto">${esc(fmtDate(item.date))} · [[repoview:issue-number, ${Number(item.number)}]]</small>
+				${fullButton(item.number)}
 				${linkButton(item.url)}
 			</div>
 		</div>`;
 	}
 
+	// Only used to edit an existing manual item (new items cannot be added from the dialog any more).
 	function formHtml(item) {
 		const v = item || {};
 		const date = v.date ? new Date(v.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
 		return `<div class="repoview-form" data-id="${v.id ? Number(v.id) : ''}">
-			<h6 class="mb-3">${item ? '[[repoview:manual-edit]]' : '[[repoview:manual-add]]'}</h6>
+			<h6 class="mb-3">[[repoview:manual-edit]]</h6>
 			<div class="mb-3"><label class="form-label">[[repoview:manual-title]]</label>
 				<input type="text" class="form-control" data-f="title" maxlength="120" value="${esc(v.title || '')}"></div>
 			<div class="mb-3"><label class="form-label">[[repoview:manual-desc]]</label>
@@ -247,14 +257,9 @@
 		if (state.editing !== null) {
 			return formHtml(state.editing);
 		}
-		let html = '';
-		if (d.canManage) {
-			html += '<div class="mb-3"><button type="button" class="btn btn-sm btn-outline-primary" data-rv="add"><i class="fa fa-plus"></i> [[repoview:manual-add]]</button></div>';
-		}
-		html += d.resolved.length ?
+		return d.resolved.length ?
 			d.resolved.map(i => resolvedCard(i, d.canManage)).join('') :
 			'<p class="text-center text-muted py-4">[[repoview:empty-done]]</p>';
-		return html;
 	}
 
 	function modalHtml(d, state) {
@@ -274,6 +279,142 @@
 				${pane('done', resolvedTab(d, state))}
 			</div>`;
 	}
+
+	/* ---------- full text of one issue ---------- */
+
+	function issueDetailHtml(i) {
+		const stateBadge = i.state === 'closed' ? (BADGES[i.reason] || BADGES.other) : ['text-bg-warning', 'issue-state-open'];
+		const dates = [`[[repoview:issue-opened]] ${esc(fmtDate(i.createdAt))}`];
+		if (i.state === 'closed' && i.closedAt) {
+			dates.push(`[[repoview:issue-closed]] ${esc(fmtDate(i.closedAt))}`);
+		}
+		const labels = (i.labels || []).map(l => `<span class="badge text-bg-light border">${esc(l)}</span>`).join(' ');
+		const body = i.body ?
+			`<div class="repoview-fulltext" dir="auto">${esc(i.body)}</div>` :
+			'<p class="text-muted">[[repoview:issue-no-body]]</p>';
+		return `<div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+				<h5 class="mb-0" dir="auto">${esc(i.title)}</h5>
+				<span class="badge ${stateBadge[0]} flex-shrink-0">[[repoview:${stateBadge[1]}]]</span>
+			</div>
+			<div class="small text-muted mb-2">[[repoview:issue-number, ${Number(i.number)}]] · ${dates.join(' · ')}</div>
+			${labels ? `<div class="mb-3">${labels}</div>` : ''}
+			${body}
+			<div class="mt-3">${linkButton(i.url)}</div>`;
+	}
+
+	async function openIssueDialog(key, number) {
+		const [api] = await load(['api']);
+		const [title, loading] = await Promise.all([
+			translate('[[repoview:issue-full-title]]'),
+			translate('[[repoview:loading]]'),
+		]);
+		const dlg = await openDialog({
+			title: esc(title),
+			message: `<div class="repoview-issue-body"><p class="text-center text-muted py-4">${esc(loading)}</p></div>`,
+			size: 'large',
+			className: 'repoview-modal repoview-issue-modal',
+			onEscape: true,
+			backdrop: true,
+		});
+		const target = dlg.find('.repoview-issue-body');
+		try {
+			const issue = await api.get(`${API}/${key}/issue/${number}`, {});
+			target.html(await translate(issueDetailHtml(issue)));
+		} catch (err) {
+			target.html(`<div class="alert alert-danger">${esc(await translate(err.message || String(err)))}</div>`);
+		}
+	}
+
+	/* ---------- report a new issue (prepared here, sent from the reader's own GitHub account) ---------- */
+
+	const MAX_ISSUE_URL = 7000; // GitHub rejects very long URLs
+
+	function buildNewIssueUrl(base, title, body) {
+		const u = new URL(`${base.replace(/\/+$/, '')}/issues/new`);
+		u.searchParams.set('title', title);
+		if (body) {
+			u.searchParams.set('body', body);
+		}
+		return u.href;
+	}
+
+	async function openNewIssueDialog(repoUrl) {
+		const base = safeUrl(repoUrl);
+		if (!base || !base.startsWith('https://github.com/')) {
+			throw new Error('invalid repository URL');
+		}
+		const [alerts] = await load(['alerts']);
+		// everything is translated before the click, so that window.open() runs inside the user's gesture
+		const [title, message, footer, errTitle, truncatedMsg] = await Promise.all([
+			translate('[[repoview:new-issue-title]]'),
+			translate(`<div class="repoview-newissue">
+				<p class="text-muted">[[repoview:new-issue-intro]]</p>
+				<div class="mb-3"><label class="form-label" for="rv-ni-title">[[repoview:new-issue-field-title]]</label>
+					<input id="rv-ni-title" type="text" class="form-control" maxlength="200" dir="auto" autocomplete="off"></div>
+				<div class="mb-3"><label class="form-label" for="rv-ni-body">[[repoview:new-issue-field-body]]</label>
+					<textarea id="rv-ni-body" class="form-control" rows="7" maxlength="4000" dir="auto"></textarea></div>
+				<div class="alert alert-info small">[[repoview:new-issue-note]]</div>
+				<div class="repoview-ni-error text-danger small mb-2" aria-live="polite"></div>
+				<div class="d-flex justify-content-end gap-2">
+					<button type="button" class="btn btn-link" data-rv="ni-cancel">[[repoview:insert-cancel]]</button>
+					<button type="button" class="btn btn-dark" data-rv="ni-continue"><i class="fa fa-brands fa-github"></i> [[repoview:new-issue-continue]]</button>
+				</div>
+			</div>`),
+			translate('[[repoview:new-issue-footer]]'),
+			translate('[[repoview:new-issue-error-title]]'),
+			translate('[[repoview:new-issue-truncated]]'),
+		]);
+
+		const dlg = await openDialog({
+			title: esc(title),
+			message,
+			onEscape: true,
+			backdrop: true,
+		});
+
+		dlg.on('click', '[data-rv="ni-cancel"]', () => dlg.modal('hide'));
+		dlg.on('click', '[data-rv="ni-continue"]', () => {
+			const issueTitle = $.trim(dlg.find('#rv-ni-title').val());
+			const text = $.trim(dlg.find('#rv-ni-body').val());
+			const $err = dlg.find('.repoview-ni-error');
+			$err.text('');
+			if (!issueTitle) {
+				$err.text(errTitle);
+				dlg.find('#rv-ni-title').trigger('focus');
+				return;
+			}
+
+			const tail = `\n\n---\n${footer}: ${window.location.origin}${window.location.pathname}`;
+			const fullBody = text + tail;
+			let url = buildNewIssueUrl(base, issueTitle, fullBody);
+			let truncated = false;
+			if (url.length > MAX_ISSUE_URL) {
+				truncated = true;
+				let keep = text;
+				while (url.length > MAX_ISSUE_URL && keep.length > 0) {
+					keep = keep.slice(0, Math.floor(keep.length * 0.8));
+					url = buildNewIssueUrl(base, issueTitle, `${keep}…${tail}`);
+				}
+			}
+
+			window.open(url, '_blank', 'noopener,noreferrer');
+
+			if (truncated) {
+				// keep the dialog open so the full text can still be copied from the form
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(`${issueTitle}\n\n${fullBody}`).catch(() => {});
+				}
+				alerts.alert({
+					type: 'info', title: '', message: esc(truncatedMsg), timeout: 12000,
+				});
+			} else {
+				dlg.modal('hide');
+			}
+		});
+		setTimeout(() => dlg.find('#rv-ni-title').trigger('focus'), 400);
+	}
+
+	/* ---------- the project modal ---------- */
 
 	async function openProject(key) {
 		const [api, alerts] = await load(['api', 'alerts']);
@@ -321,11 +462,13 @@
 			state.data = await api.post(`${API}/${key}/refresh`, {});
 			await render();
 		}));
-		dlg.on('click', '[data-rv="add"]', () => run(async () => {
-			state.editing = {};
-			state.tab = 'done';
-			await render();
-		}));
+		dlg.on('click', '[data-rv="view-issue"]', (e) => {
+			const number = parseInt($(e.currentTarget).attr('data-number'), 10);
+			openIssueDialog(key, number).catch(showError);
+		});
+		dlg.on('click', '[data-rv="new-issue"]', () => {
+			openNewIssueDialog(state.data && state.data.repo && state.data.repo.url).catch(showError);
+		});
 		dlg.on('click', '[data-rv="edit"]', (e) => run(async () => {
 			const id = parseInt($(e.currentTarget).attr('data-id'), 10);
 			state.editing = state.data.resolved.find(i => i.type === 'manual' && i.id === id) || null;
@@ -343,9 +486,10 @@
 				payload[$(this).attr('data-f')] = $(this).val();
 			});
 			const id = parseInt(form.attr('data-id'), 10);
-			state.data = id ?
-				await api.put(`${API}/${key}/manual/${id}`, payload) :
-				await api.post(`${API}/${key}/manual`, payload);
+			if (!id) {
+				return;
+			}
+			state.data = await api.put(`${API}/${key}/manual/${id}`, payload);
 			state.editing = null;
 			await render();
 		}));
