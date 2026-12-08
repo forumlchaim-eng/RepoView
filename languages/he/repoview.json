@@ -67,7 +67,7 @@
 	"new-issue-title": "שליחת בעיה חדשה",
 	"new-issue-intro": "תארו כאן את הבעיה. אנחנו נכין את הדיווח, והוא יישלח מחשבון ה-GitHub שלכם.",
 	"new-issue-field-title": "כותרת קצרה",
-	"new-issue-field-body": "מה קרה? (כעשיש יותר פרטים, כך טוב יותר)",
+	"new-issue-field-body": "מה קרה? (ככל שיש יותר פרטים, כך טוב יותר)",
 	"new-issue-continue": "המשך ל-GitHub",
 	"new-issue-note": "GitHub ייפתח בלשונית חדשה כשהדיווח כבר ממולא. אם אינכם מחוברים, GitHub יבקש התחברות (או פתיחת חשבון חינמי), ואז יש ללחוץ על \"Submit new issue\".",
 	"new-issue-error-title": "יש להזין כותרת קצרה.",
