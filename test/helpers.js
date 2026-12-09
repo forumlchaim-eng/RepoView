@@ -35,6 +35,24 @@ function makeDb() {
 			objs.set(k, cur);
 			return parseInt(cur[f], 10);
 		},
+		async getObjectField(k, f) {
+			const o = objs.get(k);
+			return o && o[f] !== undefined ? o[f] : null;
+		},
+		async getObjectFields(k, fields) {
+			const o = objs.get(k) || {};
+			const out = {};
+			fields.forEach((f) => {
+				out[f] = o[f] !== undefined ? o[f] : null;
+			});
+			return out;
+		},
+		async incrObjectFieldBy(k, f, v) {
+			const cur = objs.get(k) || {};
+			cur[f] = String((parseInt(cur[f], 10) || 0) + v);
+			objs.set(k, cur);
+			return parseInt(cur[f], 10);
+		},
 		async delete(k) {
 			objs.delete(k);
 			sets.delete(k);
