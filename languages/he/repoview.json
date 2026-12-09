@@ -74,6 +74,16 @@
 	"new-issue-truncated": "הטקסט ארוך מדי להעברה מלאה ל-GitHub ולכן קוצר שם. הטקסט המלא הועתק ללוח אם הדפדפן אפשר זאת; הדביקו אותו בטופס של GitHub.",
 	"new-issue-footer": "דווח מהפורום",
 
+	"tab-declined": "הוחלט שלא לטפל",
+	"empty-declined": "אין כאן פריטים.",
+
+	"translate-button": "תרגום תכנים",
+	"translate-original": "מקור (ללא תרגום)",
+	"translating": "מתרגם…",
+	"translated-note": "תורגם אוטומטית",
+	"show-original": "הצגת המקור",
+	"show-translation": "הצגת התרגום",
+
 	"sync-pending": "נתוני הפרויקט נטענים מ-GitHub בפעם הראשונה. נסו שוב בעוד רגע.",
 	"sync-stale": "מוצגים נתונים שמורים. הניסיון האחרון לעדכן מ-GitHub נכשל.",
 	"sync-rate-limited": "מוצגים נתונים שמורים. הגעתם למגבלת הבקשות של GitHub, והעדכון ינוסה שוב בהמשך.",
@@ -90,6 +100,23 @@
 	"error-manual-link": "הקישור חייב להיות כתובת http(s) תקינה.",
 	"error-manual-issue": "מספר הבעיה חייב להיות מספר שלם וחיובי.",
 	"error-manual-date": "התאריך אינו תקין.",
+
+	"error-translate-disabled": "התרגום אינו מופעל בפורום הזה.",
+	"error-translate-limit": "הגעתם למגבלת התרגום החודשית. נסו שוב מאוחר יותר.",
+	"error-translate-failed": "התרגום אינו זמין כרגע. נסו שוב מאוחר יותר.",
+
+	"admin.translate": "תרגום תכני הפרויקט",
+	"admin.translate-help": "מאפשר לקוראים לתרגם את תיאור הפרויקט והבעיות לאנגלית או לעברית. לשירות שתבחרו נשלח רק טקסט שמקורו ב-GitHub (תיאור, כותרות וטקסטים של בעיות, פריטים ידניים); קוד, קישורים ומספרי בעיות לא נשלחים לעולם. כל תרגום נשמר, ולכן אותו טקסט אינו מתורגם פעמיים.",
+	"admin.translate-provider": "שירות תרגום",
+	"admin.translate-none": "כבוי",
+	"admin.translate-google": "Google Cloud Translation (מפתח API)",
+	"admin.translate-libre": "LibreTranslate (שרת עצמאי או מתארח)",
+	"admin.translate-key": "מפתח API לתרגום",
+	"admin.translate-key-help": "נשמר בשרת בלבד ולעולם לא נשלח לדפדפן.",
+	"admin.translate-url": "כתובת LibreTranslate",
+	"admin.translate-url-help": "לדוגמה https://libretranslate.example.com (ל-LibreTranslate בלבד).",
+	"admin.translate-budget": "מגבלה חודשית (תווים שנשלחים לשירות)",
+	"admin.translate-budget-help": "0 פירושו ללא הגבלה. ברירת המחדל: 200000.",
 
 	"admin.title": "RepoView",
 	"admin.sync": "סנכרון",

@@ -27,6 +27,19 @@ div.repoview-embed {
 }
 
 .repoview-modal {
+	.modal-header {
+		align-items: center;
+		gap: 0.5rem;
+
+		.modal-title {
+			flex: 1 1 auto;
+		}
+
+		.repoview-translate {
+			flex-shrink: 0;
+		}
+	}
+
 	.modal-body {
 		max-height: 70vh;
 		overflow-y: auto;
@@ -56,6 +69,12 @@ div.repoview-embed {
 
 	.repoview-card-manual {
 		border-inline-start-color: var(--bs-info);
+	}
+
+	// scroll sideways on narrow screens, but never vertically (that showed a tiny stray scrollbar)
+	.repoview-tabs {
+		overflow-x: auto;
+		overflow-y: hidden;
 	}
 
 	.repoview-tabs .nav-link {

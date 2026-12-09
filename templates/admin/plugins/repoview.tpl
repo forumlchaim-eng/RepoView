@@ -35,6 +35,34 @@
 				</div>
 
 				<div class="mb-4">
+					<h5 class="fw-bold">{{tx("repoview:admin.translate")}}</h5>
+					<p class="form-text">{{tx("repoview:admin.translate-help")}}</p>
+					<div class="mb-3">
+						<label class="form-label" for="translateProvider">{{tx("repoview:admin.translate-provider")}}</label>
+						<select id="translateProvider" name="translateProvider" class="form-select">
+							<option value="">{{tx("repoview:admin.translate-none")}}</option>
+							<option value="google">{{tx("repoview:admin.translate-google")}}</option>
+							<option value="libretranslate">{{tx("repoview:admin.translate-libre")}}</option>
+						</select>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="translateApiKey">{{tx("repoview:admin.translate-key")}}</label>
+						<input type="password" id="translateApiKey" name="translateApiKey" class="form-control" autocomplete="off" dir="ltr">
+						<p class="form-text">{{tx("repoview:admin.translate-key-help")}}</p>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="libreUrl">{{tx("repoview:admin.translate-url")}}</label>
+						<input type="url" id="libreUrl" name="libreUrl" class="form-control" autocomplete="off" dir="ltr" placeholder="https://libretranslate.example.com">
+						<p class="form-text">{{tx("repoview:admin.translate-url-help")}}</p>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="translateMonthlyChars">{{tx("repoview:admin.translate-budget")}}</label>
+						<input type="number" min="0" id="translateMonthlyChars" name="translateMonthlyChars" class="form-control" placeholder="200000">
+						<p class="form-text">{{tx("repoview:admin.translate-budget-help")}}</p>
+					</div>
+				</div>
+
+				<div class="mb-4">
 					<h5 class="fw-bold">{{tx("repoview:admin.permissions")}}</h5>
 					<div class="mb-3">
 						<label class="form-label" for="allowedGroups">{{tx("repoview:admin.groups")}}</label>

@@ -74,6 +74,16 @@
 	"new-issue-truncated": "The text was too long to pass to GitHub in full, so it was shortened there. The full text was copied to your clipboard if your browser allowed it; paste it into the GitHub form.",
 	"new-issue-footer": "Reported from the forum",
 
+	"tab-declined": "Decided not to handle",
+	"empty-declined": "Nothing here.",
+
+	"translate-button": "Translate content",
+	"translate-original": "Original (no translation)",
+	"translating": "Translating…",
+	"translated-note": "Translated automatically",
+	"show-original": "Show original",
+	"show-translation": "Show translation",
+
 	"sync-pending": "The project data is being loaded from GitHub for the first time. Try again in a moment.",
 	"sync-stale": "Showing saved data. The latest attempt to update from GitHub failed.",
 	"sync-rate-limited": "Showing saved data. GitHub's request limit was reached; the update will be retried later.",
@@ -90,6 +100,23 @@
 	"error-manual-link": "The link must be a valid http(s) address.",
 	"error-manual-issue": "The issue number must be a positive whole number.",
 	"error-manual-date": "The date is not valid.",
+
+	"error-translate-disabled": "Translation is not enabled on this forum.",
+	"error-translate-limit": "The monthly translation limit was reached. Please try again later.",
+	"error-translate-failed": "Translation is not available right now. Please try again later.",
+
+	"admin.translate": "Translation of project content",
+	"admin.translate-help": "Lets readers translate the project description and issues into English or Hebrew. Only text that comes from GitHub (description, issue titles and texts, manual items) is sent to the service you choose; code, links and issue numbers are never sent. Every translation is saved, so the same text is never translated twice.",
+	"admin.translate-provider": "Translation service",
+	"admin.translate-none": "Disabled",
+	"admin.translate-google": "Google Cloud Translation (API key)",
+	"admin.translate-libre": "LibreTranslate (your own server or a hosted one)",
+	"admin.translate-key": "Translation API key",
+	"admin.translate-key-help": "Stored on the server only and never sent to browsers.",
+	"admin.translate-url": "LibreTranslate address",
+	"admin.translate-url-help": "For example https://libretranslate.example.com (LibreTranslate only).",
+	"admin.translate-budget": "Monthly limit (characters sent to the service)",
+	"admin.translate-budget-help": "0 means no limit. The default is 200000.",
 
 	"admin.title": "RepoView",
 	"admin.sync": "Synchronisation",
