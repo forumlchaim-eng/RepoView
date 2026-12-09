@@ -99,6 +99,71 @@
 	}
 
 	/* ------------------------------------------------------------------ *
+	 * Content translation (the reader picks English or Hebrew; the server does the work)
+	 * ------------------------------------------------------------------ */
+
+	const LANG_KEY = 'repoview:lang';
+	const LANG_NAMES = { en: 'English', he: 'עברית' };
+
+	function readLang() {
+		try {
+			const v = window.localStorage.getItem(LANG_KEY);
+			return v === 'en' || v === 'he' ? v : '';
+		} catch (e) {
+			return '';
+		}
+	}
+
+	function saveLang(lang) {
+		try {
+			if (lang) {
+				window.localStorage.setItem(LANG_KEY, lang);
+			} else {
+				window.localStorage.removeItem(LANG_KEY);
+			}
+		} catch (e) {
+			// storage can be unavailable: the choice is simply not remembered
+		}
+	}
+
+	// what the server translated (nothing when the text was already in the chosen language)
+	function tIssue(state, number, field, original) {
+		const t = state.lang && state.trIssues[number];
+		return t && t[field] ? t[field] : original;
+	}
+
+	function tManual(state, id, field, original) {
+		const t = state.lang && state.trManual[id];
+		return t && t[field] ? t[field] : original;
+	}
+
+	const scopeFor = tab => (tab === 'details' ? 'details' : tab === 'open' ? 'open' : 'closed');
+
+	function translateMenuHtml(lang) {
+		const item = (code, label) => `<li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center gap-3" data-rv-lang="${code}"><span>${label}</span>${lang === code ? '<i class="fa fa-check"></i>' : ''}</button></li>`;
+		return `<div class="dropdown repoview-translate">
+			<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa fa-language"></i> [[repoview:translate-button]]</button>
+			<ul class="dropdown-menu dropdown-menu-end">
+				${item('en', LANG_NAMES.en)}
+				${item('he', LANG_NAMES.he)}
+				<li><hr class="dropdown-divider"></li>
+				${item('', '[[repoview:translate-original]]')}
+			</ul>
+		</div>`;
+	}
+
+	function translateBar(state) {
+		if (!state.lang) {
+			return '';
+		}
+		return `<div class="repoview-translate-bar small text-muted d-flex flex-wrap align-items-center gap-2 mt-2">
+			<i class="fa ${state.translating ? 'fa-spinner fa-spin' : 'fa-language'}"></i>
+			<span>${state.translating ? '[[repoview:translating]]' : '[[repoview:translated-note]]'} (${esc(LANG_NAMES[state.lang])})</span>
+			<a href="#" data-rv="lang-off">[[repoview:show-original]]</a>
+		</div>`;
+	}
+
+	/* ------------------------------------------------------------------ *
 	 * Project status modal
 	 * ------------------------------------------------------------------ */
 
@@ -135,7 +200,7 @@
 		return '';
 	}
 
-	function detailsTab(d) {
+	function detailsTab(d, state) {
 		const r = d.repo;
 		const row = (label, value) => `<dt class="col-sm-4">[[repoview:${label}]]</dt><dd class="col-sm-8 mb-2">${value}</dd>`;
 		const repoLink = safeUrl(r.url);
@@ -149,7 +214,8 @@
 		let html = syncNotice(d);
 		html += '<dl class="row mb-0">';
 		html += row('field-name', `<strong>${esc(r.name)}</strong>`);
-		html += row('field-description', r.description ? esc(r.description) : '<span class="text-muted">[[repoview:no-description]]</span>');
+		const description = state.lang && state.trDesc ? state.trDesc : r.description;
+		html += row('field-description', description ? esc(description) : '<span class="text-muted">[[repoview:no-description]]</span>');
 		html += row('field-owner', esc(r.owner));
 		html += row('field-repo', `<span dir="ltr">${esc(r.fullName)}</span>`);
 		html += row('field-link', repoLink ? `<a href="${esc(repoLink)}" dir="ltr" target="_blank" rel="noopener noreferrer">${esc(repoLink)}</a>` : '');
@@ -165,17 +231,17 @@
 		return html;
 	}
 
-	function openTab(d) {
+	function openTab(d, state) {
 		const head = '<div class="mb-3"><button type="button" class="btn btn-sm btn-primary" data-rv="new-issue"><i class="fa fa-plus"></i> [[repoview:issue-new]]</button></div>';
 		if (!d.open.length) {
 			return `${head}<p class="text-center text-muted py-4">[[repoview:empty-open]]</p>`;
 		}
 		return head + d.open.map(i => `<div class="repoview-card repoview-card-open">
 			<div class="d-flex justify-content-between align-items-start gap-2">
-				<h6 class="mb-1">${esc(i.title)}</h6>
+				<h6 class="mb-1" dir="auto">${esc(tIssue(state, i.number, 'title', i.title))}</h6>
 				<span class="badge text-bg-secondary flex-shrink-0">[[repoview:issue-number, ${Number(i.number)}]]</span>
 			</div>
-			${i.summary ? `<p class="mb-2 text-muted small">${esc(i.summary)}</p>` : ''}
+			${i.summary ? `<p class="mb-2 text-muted small" dir="auto">${esc(tIssue(state, i.number, 'summary', i.summary))}</p>` : ''}
 			<div class="d-flex flex-wrap align-items-center gap-2">
 				${fullButton(i.number)}
 				${linkButton(i.url)}
@@ -190,7 +256,7 @@
 		other: ['text-bg-light border', 'badge-other'],
 	};
 
-	function resolvedCard(item, canManage) {
+	function resolvedCard(item, canManage, state) {
 		if (item.type === 'manual') {
 			const links = [];
 			if (item.issueUrl) {
@@ -201,10 +267,10 @@
 			}
 			return `<div class="repoview-card repoview-card-manual">
 				<div class="d-flex justify-content-between align-items-start gap-2">
-					<h6 class="mb-1">${esc(item.title)}</h6>
+					<h6 class="mb-1" dir="auto">${esc(tManual(state, item.id, 'title', item.title))}</h6>
 					<span class="badge text-bg-info flex-shrink-0">[[repoview:badge-manual]]</span>
 				</div>
-				${item.description ? `<p class="mb-2 text-muted small">${esc(item.description)}</p>` : ''}
+				${item.description ? `<p class="mb-2 text-muted small" dir="auto">${esc(tManual(state, item.id, 'description', item.description))}</p>` : ''}
 				<div class="d-flex flex-wrap align-items-center gap-2">
 					<small class="text-muted me-auto">${esc(fmtDate(item.date))}</small>
 					${links.join('')}
@@ -216,10 +282,10 @@
 		const badge = BADGES[item.reason] || BADGES.other;
 		return `<div class="repoview-card repoview-card-${esc(item.reason in BADGES ? item.reason : 'other')}">
 			<div class="d-flex justify-content-between align-items-start gap-2">
-				<h6 class="mb-1">${esc(item.title)}</h6>
+				<h6 class="mb-1" dir="auto">${esc(tIssue(state, item.number, 'title', item.title))}</h6>
 				<span class="badge ${badge[0]} flex-shrink-0">[[repoview:${badge[1]}]]</span>
 			</div>
-			${item.summary ? `<p class="mb-2 text-muted small">${esc(item.summary)}</p>` : ''}
+			${item.summary ? `<p class="mb-2 text-muted small" dir="auto">${esc(tIssue(state, item.number, 'summary', item.summary))}</p>` : ''}
 			<div class="d-flex flex-wrap align-items-center gap-2">
 				<small class="text-muted me-auto">${esc(fmtDate(item.date))} · [[repoview:issue-number, ${Number(item.number)}]]</small>
 				${fullButton(item.number)}
@@ -258,8 +324,14 @@
 			return formHtml(state.editing);
 		}
 		return d.resolved.length ?
-			d.resolved.map(i => resolvedCard(i, d.canManage)).join('') :
+			d.resolved.map(i => resolvedCard(i, d.canManage, state)).join('') :
 			'<p class="text-center text-muted py-4">[[repoview:empty-done]]</p>';
+	}
+
+	function declinedTab(d, state) {
+		return d.declined.length ?
+			d.declined.map(i => resolvedCard(i, d.canManage, state)).join('') :
+			'<p class="text-center text-muted py-4">[[repoview:empty-declined]]</p>';
 	}
 
 	function modalHtml(d, state) {
@@ -268,41 +340,54 @@
 				[[repoview:${label}]]${count === null ? '' : ` <span class="badge rounded-pill text-bg-secondary">${count}</span>`}
 			</button></li>`;
 		const pane = (id, body) => `<div class="tab-pane fade${state.tab === id ? ' show active' : ''}" id="rv-${id}" role="tabpanel">${body}</div>`;
-		return `<ul class="nav nav-tabs repoview-tabs flex-nowrap overflow-auto" role="tablist">
+		return `<ul class="nav nav-tabs repoview-tabs flex-nowrap" role="tablist">
 				${tab('details', 'tab-details', null)}
 				${tab('open', 'tab-open', d.open.length)}
 				${tab('done', 'tab-done', d.resolved.length)}
+				${tab('declined', 'tab-declined', d.declined.length)}
 			</ul>
+			${translateBar(state)}
 			<div class="tab-content pt-3">
-				${pane('details', detailsTab(d))}
-				${pane('open', openTab(d))}
+				${pane('details', detailsTab(d, state))}
+				${pane('open', openTab(d, state))}
 				${pane('done', resolvedTab(d, state))}
+				${pane('declined', declinedTab(d, state))}
 			</div>`;
 	}
 
 	/* ---------- full text of one issue ---------- */
 
-	function issueDetailHtml(i) {
+	function issueDetailHtml(view) {
+		const i = view.issue;
+		const t = view.showTr && view.tr ? view.tr : null;
+		const title = t && t.title ? t.title : i.title;
+		const text = t && t.body ? t.body : i.body;
 		const stateBadge = i.state === 'closed' ? (BADGES[i.reason] || BADGES.other) : ['text-bg-warning', 'issue-state-open'];
 		const dates = [`[[repoview:issue-opened]] ${esc(fmtDate(i.createdAt))}`];
 		if (i.state === 'closed' && i.closedAt) {
 			dates.push(`[[repoview:issue-closed]] ${esc(fmtDate(i.closedAt))}`);
 		}
 		const labels = (i.labels || []).map(l => `<span class="badge text-bg-light border">${esc(l)}</span>`).join(' ');
-		const body = i.body ?
-			`<div class="repoview-fulltext" dir="auto">${esc(i.body)}</div>` :
+		const body = text ?
+			`<div class="repoview-fulltext" dir="auto">${esc(text)}</div>` :
 			'<p class="text-muted">[[repoview:issue-no-body]]</p>';
+		const bar = view.tr ? `<div class="small text-muted d-flex flex-wrap align-items-center gap-2 mb-2">
+				<i class="fa fa-language"></i>
+				<span>${view.showTr ? `[[repoview:translated-note]] (${esc(LANG_NAMES[view.lang])})` : ''}</span>
+				<a href="#" data-rv="toggle-original">${view.showTr ? '[[repoview:show-original]]' : '[[repoview:show-translation]]'}</a>
+			</div>` : '';
 		return `<div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-				<h5 class="mb-0" dir="auto">${esc(i.title)}</h5>
+				<h5 class="mb-0" dir="auto">${esc(title)}</h5>
 				<span class="badge ${stateBadge[0]} flex-shrink-0">[[repoview:${stateBadge[1]}]]</span>
 			</div>
 			<div class="small text-muted mb-2">[[repoview:issue-number, ${Number(i.number)}]] · ${dates.join(' · ')}</div>
+			${bar}
 			${labels ? `<div class="mb-3">${labels}</div>` : ''}
 			${body}
 			<div class="mt-3">${linkButton(i.url)}</div>`;
 	}
 
-	async function openIssueDialog(key, number) {
+	async function openIssueDialog(key, number, lang) {
 		const [api] = await load(['api']);
 		const [title, loading] = await Promise.all([
 			translate('[[repoview:issue-full-title]]'),
@@ -317,11 +402,36 @@
 			backdrop: true,
 		});
 		const target = dlg.find('.repoview-issue-body');
+		const view = {
+			issue: null, tr: null, showTr: false, lang,
+		};
+		const paint = async () => {
+			target.html(await translate(issueDetailHtml(view)));
+		};
 		try {
-			const issue = await api.get(`${API}/${key}/issue/${number}`, {});
-			target.html(await translate(issueDetailHtml(issue)));
+			view.issue = await api.get(`${API}/${key}/issue/${number}`, {});
 		} catch (err) {
 			target.html(`<div class="alert alert-danger">${esc(await translate(err.message || String(err)))}</div>`);
+			return;
+		}
+		await paint();
+		dlg.on('click', '[data-rv="toggle-original"]', (e) => {
+			e.preventDefault();
+			view.showTr = !view.showTr;
+			paint().catch(showError);
+		});
+		if (lang) {
+			try {
+				const r = await api.post(`${API}/${key}/translate`, { lang, scope: 'issue', number });
+				const t = r && r.issues && r.issues[number];
+				if (t && (t.title || t.body)) {
+					view.tr = t;
+					view.showTr = true;
+					await paint();
+				}
+			} catch (err) {
+				showError(err); // the original text stays visible
+			}
 		}
 	}
 
@@ -422,7 +532,9 @@
 			translate('[[repoview:modal-title]]'),
 			translate('[[repoview:loading]]'),
 		]);
-		const state = { data: null, tab: 'details', editing: null };
+		const state = {
+			data: null, tab: 'details', editing: null, lang: readLang(), trDesc: null, trIssues: {}, trManual: {}, loaded: {}, translating: false, seq: 0,
+		};
 		const dlg = await openDialog({
 			title: esc(title),
 			message: `<div class="repoview-body"><p class="text-center text-muted py-4">${esc(loading)}</p></div>`,
@@ -437,10 +549,82 @@
 			body().html(await translate(modalHtml(state.data, state)));
 		}
 
+		function resetTranslations() {
+			state.seq += 1;
+			state.trDesc = null;
+			state.trIssues = {};
+			state.trManual = {};
+			state.loaded = {};
+			state.translating = false;
+		}
+
+		// the "translate content" menu sits in the dialog header, next to the close button
+		async function mountTranslateMenu() {
+			dlg.find('.repoview-translate').remove();
+			if (!state.data || !state.data.translate || !state.data.translate.enabled) {
+				return;
+			}
+			const html = await translate(translateMenuHtml(state.lang));
+			const $close = dlg.find('.modal-header .btn-close, .modal-header .bootbox-close-button, .modal-header [data-bs-dismiss="modal"]').first();
+			if ($close.length) {
+				$close.before(html);
+			} else {
+				dlg.find('.modal-header').append(html);
+			}
+		}
+
+		async function loadTranslation(scope) {
+			if (!state.lang || state.loaded[scope] || !state.data || !state.data.translate || !state.data.translate.enabled) {
+				return;
+			}
+			const { lang, seq } = { lang: state.lang, seq: state.seq };
+			state.loaded[scope] = true;
+			state.translating = true;
+			await render();
+			try {
+				const r = await api.post(`${API}/${key}/translate`, { lang, scope });
+				if (seq !== state.seq) {
+					return; // the language was changed meanwhile
+				}
+				if (typeof r.description === 'string') {
+					state.trDesc = r.description;
+				}
+				Object.entries(r.issues || {}).forEach(([n, fields]) => {
+					state.trIssues[n] = { ...(state.trIssues[n] || {}), ...fields };
+				});
+				Object.entries(r.manual || {}).forEach(([n, fields]) => {
+					state.trManual[n] = { ...(state.trManual[n] || {}), ...fields };
+				});
+			} catch (err) {
+				if (seq === state.seq) {
+					state.loaded[scope] = false;
+					showError(err);
+				}
+			}
+			if (seq === state.seq) {
+				state.translating = false;
+				await render();
+			}
+		}
+
+		async function setLang(code) {
+			state.lang = code === 'en' || code === 'he' ? code : '';
+			saveLang(state.lang);
+			resetTranslations();
+			await render();
+			await mountTranslateMenu();
+			await loadTranslation(scopeFor(state.tab));
+		}
+
 		async function reload() {
 			try {
 				state.data = await api.get(`${API}/${key}`, {});
+				if (!state.data.translate || !state.data.translate.enabled) {
+					state.lang = '';
+				}
 				await render();
+				await mountTranslateMenu();
+				await loadTranslation(scopeFor(state.tab));
 			} catch (err) {
 				body().html(`<div class="alert alert-danger">${esc(await translate(err.message || String(err)))}</div>`);
 			}
@@ -456,15 +640,26 @@
 
 		dlg.on('shown.bs.tab', '[data-bs-toggle="tab"]', (e) => {
 			state.tab = $(e.target).attr('data-tab') || 'details';
+			run(() => loadTranslation(scopeFor(state.tab)));
+		});
+		dlg.on('click', '[data-rv-lang]', (e) => {
+			const code = $(e.currentTarget).attr('data-rv-lang');
+			run(() => setLang(code));
+		});
+		dlg.on('click', '[data-rv="lang-off"]', (e) => {
+			e.preventDefault();
+			run(() => setLang(''));
 		});
 		dlg.on('click', '[data-rv="reload"]', () => run(reload));
 		dlg.on('click', '[data-rv="refresh"]', () => run(async () => {
 			state.data = await api.post(`${API}/${key}/refresh`, {});
+			resetTranslations(); // the texts may have changed
 			await render();
+			await loadTranslation(scopeFor(state.tab));
 		}));
 		dlg.on('click', '[data-rv="view-issue"]', (e) => {
 			const number = parseInt($(e.currentTarget).attr('data-number'), 10);
-			openIssueDialog(key, number).catch(showError);
+			openIssueDialog(key, number, state.lang).catch(showError);
 		});
 		dlg.on('click', '[data-rv="new-issue"]', () => {
 			openNewIssueDialog(state.data && state.data.repo && state.data.repo.url).catch(showError);
@@ -659,4 +854,11 @@
 	$(window).on('action:composer.loaded', registerComposerButton);
 	$(window).on('action:ajaxify.end', localizeButtons);
 	$(window).on('action:posts.loaded', localizeButtons);
+
+	// lets the automated tests reach the rendering functions (nothing happens in production)
+	if (window.__RV_TEST__) {
+		window.__RV_TEST__.fns = {
+			modalHtml, issueDetailHtml, buildNewIssueUrl, esc,
+		};
+	}
 }());
