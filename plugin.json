@@ -6,13 +6,14 @@
 		{ "hook": "static:app.load", "method": "init" },
 		{ "hook": "filter:admin.header.build", "method": "addAdminNav" },
 		{ "hook": "filter:composer.formatting", "method": "composerFormatting" },
+		{ "hook": "filter:user.notificationTypes", "method": "notificationTypes" },
 		{ "hook": "filter:parse.post", "method": "parsePost", "priority": 15 },
 		{ "hook": "action:post.save", "method": "onPostSave" },
 		{ "hook": "action:post.edit", "method": "onPostEdit" },
 		{ "hook": "action:post.purge", "method": "onPostPurge" },
 		{ "hook": "action:settings.set", "method": "onSettingsSet" }
 	],
-	"scripts": ["public/client.js", "public/debug.js"],
+	"scripts": ["public/client.js"],
 	"scss": ["public/repoview.scss"],
 	"modules": {
 		"../admin/plugins/repoview.js": "public/admin.js"

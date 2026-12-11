@@ -27,7 +27,10 @@ Plugin.init = async function (params) {
 	routeHelpers.setupApiRoute(router, 'post', `${API}/preview`, loggedIn, controllers.preview);
 	routeHelpers.setupApiRoute(router, 'get', `${API}/:owner/:repo`, [], controllers.getProject);
 	routeHelpers.setupApiRoute(router, 'get', `${API}/:owner/:repo/issue/:number`, [], controllers.getIssue);
+	routeHelpers.setupApiRoute(router, 'get', `${API}/:owner/:repo/issue/:number/comments`, [], controllers.getComments);
 	routeHelpers.setupApiRoute(router, 'post', `${API}/:owner/:repo/translate`, [], controllers.translate);
+	routeHelpers.setupApiRoute(router, 'post', `${API}/:owner/:repo/summary`, [], controllers.summarize);
+	routeHelpers.setupApiRoute(router, 'put', `${API}/:owner/:repo/subscription`, loggedIn, controllers.subscribe);
 	routeHelpers.setupApiRoute(router, 'post', `${API}/:owner/:repo/refresh`, loggedIn, controllers.refresh);
 	routeHelpers.setupApiRoute(router, 'post', `${API}/:owner/:repo/manual`, loggedIn, controllers.addManual);
 	routeHelpers.setupApiRoute(router, 'put', `${API}/:owner/:repo/manual/:id`, loggedIn, controllers.updateManual);
@@ -47,6 +50,17 @@ Plugin.addAdminNav = async function (header) {
 		name: 'RepoView',
 	});
 	return header;
+};
+
+// readers choose in their settings page whether they get these as forum notifications and/or emails
+Plugin.notificationTypes = async function (data) {
+	data.types.push(
+		'notificationType_repoview-release',
+		'notificationType_repoview-opened',
+		'notificationType_repoview-resolved',
+		'notificationType_repoview-declined'
+	);
+	return data;
 };
 
 Plugin.composerFormatting = async function (data) {
