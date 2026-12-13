@@ -178,6 +178,45 @@
 		return `<button type="button" class="btn btn-sm btn-outline-secondary" data-rv="view-issue" data-number="${Number(number)}"><i class="fa fa-expand"></i> [[repoview:issue-view-full]]</button>`;
 	}
 
+	function summaryButton(number) {
+		return `<button type="button" class="btn btn-sm btn-outline-secondary" data-rv="summarize-issue" data-number="${Number(number)}"><i class="fa fa-wand-magic-sparkles"></i> [[repoview:summary-button]]</button>`;
+	}
+
+	// the language of the reader's NodeBB account: summaries are written in it
+	const userLang = () => (window.config && config.userLang) || 'en-GB';
+
+	/** The bell: which events of the project the reader wants to hear about (or a login prompt for guests). */
+	function bellMenuHtml(d) {
+		const rel = (window.config && config.relative_path) || '';
+		const sub = d.subscription;
+		if (!sub) {
+			return `<div class="dropdown repoview-bell">
+				<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="[[repoview:notify-button]]"><i class="fa-regular fa-bell"></i></button>
+				<div class="dropdown-menu dropdown-menu-end p-3">
+					<p class="small mb-2">[[repoview:notify-login]]</p>
+					<a class="btn btn-sm btn-dark" href="${esc(`${rel}/login`)}">[[repoview:notify-login-button]]</a>
+				</div>
+			</div>`;
+		}
+		const slug = typeof app !== 'undefined' && app.user && app.user.userslug;
+		const box = (name, label) => `<div class="form-check mb-1">
+				<input class="form-check-input" type="checkbox" id="rv-n-${name}" data-rv-notify="${name}"${sub[name] ? ' checked' : ''}>
+				<label class="form-check-label" for="rv-n-${name}">[[repoview:${label}]]</label>
+			</div>`;
+		const any = Object.values(sub).some(Boolean);
+		return `<div class="dropdown repoview-bell">
+			<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="[[repoview:notify-button]]"><i class="${any ? 'fa-solid' : 'fa-regular'} fa-bell"></i></button>
+			<div class="dropdown-menu dropdown-menu-end p-3 repoview-bell-menu">
+				<div class="fw-semibold small mb-2">[[repoview:notify-heading]]</div>
+				${box('opened', 'notify-opened')}
+				${box('resolved', 'notify-resolved')}
+				${box('declined', 'notify-declined')}
+				${box('release', 'notify-release')}
+				${slug ? `<hr class="my-2"><a class="small" href="${esc(`${rel}/user/${slug}/settings`)}">[[repoview:notify-settings]]</a>` : ''}
+			</div>
+		</div>`;
+	}
+
 	function syncNotice(d) {
 		const s = d.sync.status;
 		if (!d.sync.lastSync) {
@@ -215,12 +254,17 @@
 		html += '<dl class="row mb-0">';
 		html += row('field-name', `<strong>${esc(r.name)}</strong>`);
 		const description = state.lang && state.trDesc ? state.trDesc : r.description;
-		html += row('field-description', description ? esc(description) : '<span class="text-muted">[[repoview:no-description]]</span>');
+		const aiButton = d.ai && d.ai.enabled ?
+			'<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-rv="summarize-repo"><i class="fa fa-wand-magic-sparkles"></i> [[repoview:summary-repo-button]]</button></div>' : '';
+		html += row('field-description', (description ? esc(description) : '<span class="text-muted">[[repoview:no-description]]</span>') + aiButton);
 		html += row('field-owner', esc(r.owner));
 		html += row('field-repo', `<span dir="ltr">${esc(r.fullName)}</span>`);
 		html += row('field-link', repoLink ? `<a href="${esc(repoLink)}" dir="ltr" target="_blank" rel="noopener noreferrer">${esc(repoLink)}</a>` : '');
 		html += row('field-updated', r.updatedAt ? esc(fmtDate(r.updatedAt)) : '—');
-		html += row('field-release', rel);
+		const relHref = d.release ? safeUrl(d.release.url) : '';
+		const download = relHref ?
+			` <a class="btn btn-sm btn-dark ms-2" href="${esc(relHref)}" target="_blank" rel="noopener noreferrer"><i class="fa fa-download"></i> [[repoview:release-download]]</a>` : '';
+		html += row('field-release', rel + download);
 		html += '</dl>';
 		html += '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">';
 		html += `<small class="text-muted">${d.sync.lastSync ? `[[repoview:last-synced]] ${esc(fmtDateTime(d.sync.lastSync))}` : ''}</small>`;
@@ -244,6 +288,7 @@
 			${i.summary ? `<p class="mb-2 text-muted small" dir="auto">${esc(tIssue(state, i.number, 'summary', i.summary))}</p>` : ''}
 			<div class="d-flex flex-wrap align-items-center gap-2">
 				${fullButton(i.number)}
+				${summaryButton(i.number)}
 				${linkButton(i.url)}
 			</div>
 		</div>`).join('');
@@ -289,6 +334,7 @@
 			<div class="d-flex flex-wrap align-items-center gap-2">
 				<small class="text-muted me-auto">${esc(fmtDate(item.date))} · [[repoview:issue-number, ${Number(item.number)}]]</small>
 				${fullButton(item.number)}
+				${summaryButton(item.number)}
 				${linkButton(item.url)}
 			</div>
 		</div>`;
@@ -357,8 +403,56 @@
 
 	/* ---------- full text of one issue ---------- */
 
+	const ROLES = {
+		OWNER: ['text-bg-dark', 'role-owner'],
+		MEMBER: ['text-bg-primary', 'role-member'],
+		COLLABORATOR: ['text-bg-primary', 'role-member'],
+		CONTRIBUTOR: ['text-bg-secondary', 'role-contributor'],
+	};
+
+	function commentHtml(c, view) {
+		const tr = view.showTr && view.commentsTr && view.commentsTr[c.id];
+		const text = tr && tr.body ? tr.body : c.body;
+		const role = c.bot ? ['text-bg-light border', 'role-bot'] : ROLES[c.association];
+		const link = safeUrl(c.url);
+		return `<div class="repoview-comment">
+			<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+				<i class="fa-regular fa-comment text-muted"></i>
+				<strong dir="ltr">${esc(c.author)}</strong>
+				${role ? `<span class="badge ${role[0]}">[[repoview:${role[1]}]]</span>` : ''}
+				<small class="text-muted ms-auto">${esc(fmtDate(c.createdAt))}</small>
+			</div>
+			${text ? `<div class="repoview-fulltext repoview-comment-body" dir="auto">${esc(text)}</div>` : ''}
+			${link ? `<a class="small" href="${esc(link)}" target="_blank" rel="noopener noreferrer" dir="ltr">GitHub <i class="fa fa-external-link"></i></a>` : ''}
+		</div>`;
+	}
+
+	function commentsHtml(view) {
+		const i = view.issue;
+		if (!i.comments) {
+			return '';
+		}
+		const c = view.comments;
+		let html = `<h6 class="mt-4 mb-3"><i class="fa-regular fa-comments"></i> [[repoview:comments-title, ${Number(i.comments)}]]</h6>`;
+		if (!c) {
+			return `${html}<p class="text-muted small"><i class="fa fa-spinner fa-spin"></i> [[repoview:comments-loading]]</p>`;
+		}
+		if (c.error) {
+			return `${html}<div class="alert alert-warning small">${esc(c.error)}</div>`;
+		}
+		if (c.stale) {
+			html += '<div class="alert alert-warning small">[[repoview:comments-stale]]</div>';
+		}
+		html += c.items.map(x => commentHtml(x, view)).join('');
+		if (c.truncated) {
+			html += `<p class="small text-muted">[[repoview:comments-truncated, ${c.items.length}, ${Number(c.total)}]] ${linkButton(i.url).replace('[[repoview:open-on-github]]', '[[repoview:comments-view-all]]')}</p>`;
+		}
+		return html;
+	}
+
 	function issueDetailHtml(view) {
 		const i = view.issue;
+		const hasTr = Boolean(view.tr || view.commentsTr);
 		const t = view.showTr && view.tr ? view.tr : null;
 		const title = t && t.title ? t.title : i.title;
 		const text = t && t.body ? t.body : i.body;
@@ -371,7 +465,7 @@
 		const body = text ?
 			`<div class="repoview-fulltext" dir="auto">${esc(text)}</div>` :
 			'<p class="text-muted">[[repoview:issue-no-body]]</p>';
-		const bar = view.tr ? `<div class="small text-muted d-flex flex-wrap align-items-center gap-2 mb-2">
+		const bar = hasTr ? `<div class="small text-muted d-flex flex-wrap align-items-center gap-2 mb-2">
 				<i class="fa fa-language"></i>
 				<span>${view.showTr ? `[[repoview:translated-note]] (${esc(LANG_NAMES[view.lang])})` : ''}</span>
 				<a href="#" data-rv="toggle-original">${view.showTr ? '[[repoview:show-original]]' : '[[repoview:show-translation]]'}</a>
@@ -380,11 +474,42 @@
 				<h5 class="mb-0" dir="auto">${esc(title)}</h5>
 				<span class="badge ${stateBadge[0]} flex-shrink-0">[[repoview:${stateBadge[1]}]]</span>
 			</div>
-			<div class="small text-muted mb-2">[[repoview:issue-number, ${Number(i.number)}]] · ${dates.join(' · ')}</div>
+			<div class="small text-muted mb-2">[[repoview:issue-number, ${Number(i.number)}]] \u00b7 ${dates.join(' \u00b7 ')}</div>
 			${bar}
 			${labels ? `<div class="mb-3">${labels}</div>` : ''}
 			${body}
-			<div class="mt-3">${linkButton(i.url)}</div>`;
+			<div class="mt-3 d-flex flex-wrap gap-2">${summaryButton(i.number)} ${linkButton(i.url)}</div>
+			${commentsHtml(view)}`;
+	}
+
+	/* ---------- short summary (AI engine when connected, otherwise the beginning of the text) ---------- */
+
+	function summaryHtml(r) {
+		return `<div class="mb-2"><span class="badge ${r.ai ? 'text-bg-primary' : 'text-bg-secondary'}"><i class="fa fa-wand-magic-sparkles"></i> [[repoview:${r.ai ? 'summary-ai-badge' : 'summary-basic-badge'}]]</span></div>
+			<div class="repoview-summary-text" dir="auto">${esc(r.text)}</div>
+			<p class="small text-muted mt-3 mb-0">[[repoview:${r.ai ? 'summary-ai-note' : 'summary-basic-note'}]]</p>`;
+	}
+
+	async function openSummaryDialog(key, scope, number) {
+		const [api] = await load(['api']);
+		const [title, loading] = await Promise.all([
+			translate(scope === 'repo' ? '[[repoview:summary-repo-title]]' : '[[repoview:summary-issue-title]]'),
+			translate('[[repoview:summarizing]]'),
+		]);
+		const dlg = await openDialog({
+			title: esc(title),
+			message: `<div class="repoview-summary-body"><p class="text-center text-muted py-4"><i class="fa fa-spinner fa-spin"></i> ${esc(loading)}</p></div>`,
+			className: 'repoview-modal',
+			onEscape: true,
+			backdrop: true,
+		});
+		const target = dlg.find('.repoview-summary-body');
+		try {
+			const r = await api.post(`${API}/${key}/summary`, { scope, number, lang: userLang() });
+			target.html(await translate(summaryHtml(r)));
+		} catch (err) {
+			target.html(`<div class="alert alert-danger">${esc(await translate(err.message || String(err)))}</div>`);
+		}
 	}
 
 	async function openIssueDialog(key, number, lang) {
@@ -403,7 +528,7 @@
 		});
 		const target = dlg.find('.repoview-issue-body');
 		const view = {
-			issue: null, tr: null, showTr: false, lang,
+			issue: null, tr: null, showTr: false, lang, comments: null, commentsTr: null,
 		};
 		const paint = async () => {
 			target.html(await translate(issueDetailHtml(view)));
@@ -420,7 +545,11 @@
 			view.showTr = !view.showTr;
 			paint().catch(showError);
 		});
-		if (lang) {
+		dlg.on('click', '[data-rv="summarize-issue"]', () => {
+			openSummaryDialog(key, 'issue', number).catch(showError);
+		});
+
+		const translateIssue = async () => {
 			try {
 				const r = await api.post(`${API}/${key}/translate`, { lang, scope: 'issue', number });
 				const t = r && r.issues && r.issues[number];
@@ -432,7 +561,38 @@
 			} catch (err) {
 				showError(err); // the original text stays visible
 			}
+		};
+		const loadComments = async () => {
+			try {
+				const r = await api.get(`${API}/${key}/issue/${number}/comments`, {});
+				view.comments = {
+					items: r.comments, total: r.total, truncated: r.truncated, stale: r.stale,
+				};
+			} catch (err) {
+				view.comments = { items: [], error: await translate(err.message || String(err)) };
+			}
+			await paint();
+			if (lang && view.comments.items.length) {
+				try {
+					const r = await api.post(`${API}/${key}/translate`, { lang, scope: 'comments', number });
+					if (r && r.comments && Object.keys(r.comments).length) {
+						view.commentsTr = r.comments;
+						view.showTr = true;
+						await paint();
+					}
+				} catch (err) {
+					showError(err);
+				}
+			}
+		};
+		const tasks = [];
+		if (lang) {
+			tasks.push(translateIssue());
 		}
+		if (view.issue.comments) {
+			tasks.push(loadComments());
+		}
+		await Promise.all(tasks);
 	}
 
 	/* ---------- report a new issue (prepared here, sent from the reader's own GitHub account) ---------- */
@@ -558,19 +718,27 @@
 			state.translating = false;
 		}
 
-		// the "translate content" menu sits in the dialog header, next to the close button
-		async function mountTranslateMenu() {
-			dlg.find('.repoview-translate').remove();
-			if (!state.data || !state.data.translate || !state.data.translate.enabled) {
+		// the translate menu and the bell sit in the dialog header, next to the close button
+		async function mountHeaderControls() {
+			dlg.find('.repoview-translate, .repoview-bell').remove();
+			const d = state.data;
+			if (!d) {
 				return;
 			}
-			const html = await translate(translateMenuHtml(state.lang));
 			const $close = dlg.find('.modal-header .btn-close, .modal-header .bootbox-close-button, .modal-header [data-bs-dismiss="modal"]').first();
-			if ($close.length) {
-				$close.before(html);
-			} else {
-				dlg.find('.modal-header').append(html);
+			const place = ($anchor, html) => {
+				if ($anchor.length) {
+					$anchor.before(html);
+				} else {
+					dlg.find('.modal-header').append(html);
+				}
+			};
+			if (d.translate && d.translate.enabled) {
+				place($close, await translate(translateMenuHtml(state.lang)));
 			}
+			// the bell goes next to the translate menu, or next to the close button when there is no translation
+			const $translate = dlg.find('.repoview-translate');
+			place($translate.length ? $translate : $close, await translate(bellMenuHtml(d)));
 		}
 
 		async function loadTranslation(scope) {
@@ -612,7 +780,7 @@
 			saveLang(state.lang);
 			resetTranslations();
 			await render();
-			await mountTranslateMenu();
+			await mountHeaderControls();
 			await loadTranslation(scopeFor(state.tab));
 		}
 
@@ -623,7 +791,7 @@
 					state.lang = '';
 				}
 				await render();
-				await mountTranslateMenu();
+				await mountHeaderControls();
 				await loadTranslation(scopeFor(state.tab));
 			} catch (err) {
 				body().html(`<div class="alert alert-danger">${esc(await translate(err.message || String(err)))}</div>`);
@@ -660,6 +828,29 @@
 		dlg.on('click', '[data-rv="view-issue"]', (e) => {
 			const number = parseInt($(e.currentTarget).attr('data-number'), 10);
 			openIssueDialog(key, number, state.lang).catch(showError);
+		});
+		dlg.on('click', '[data-rv="summarize-repo"]', () => {
+			openSummaryDialog(key, 'repo').catch(showError);
+		});
+		dlg.on('click', '[data-rv="summarize-issue"]', (e) => {
+			const number = parseInt($(e.currentTarget).attr('data-number'), 10);
+			openSummaryDialog(key, 'issue', number).catch(showError);
+		});
+		dlg.on('change', '[data-rv-notify]', async (e) => {
+			const box = $(e.currentTarget);
+			const next = {};
+			dlg.find('[data-rv-notify]').each(function () {
+				next[$(this).attr('data-rv-notify')] = $(this).prop('checked');
+			});
+			try {
+				const r = await api.put(`${API}/${key}/subscription`, next);
+				state.data.subscription = r.subscription;
+				const any = Object.values(r.subscription).some(Boolean);
+				dlg.find('.repoview-bell .fa-bell').attr('class', `${any ? 'fa-solid' : 'fa-regular'} fa-bell`);
+			} catch (err) {
+				box.prop('checked', !box.prop('checked')); // the choice was not saved
+				showError(err);
+			}
 		});
 		dlg.on('click', '[data-rv="new-issue"]', () => {
 			openNewIssueDialog(state.data && state.data.repo && state.data.repo.url).catch(showError);
@@ -858,7 +1049,7 @@
 	// lets the automated tests reach the rendering functions (nothing happens in production)
 	if (window.__RV_TEST__) {
 		window.__RV_TEST__.fns = {
-			modalHtml, issueDetailHtml, buildNewIssueUrl, esc,
+			modalHtml, issueDetailHtml, bellMenuHtml, summaryHtml, buildNewIssueUrl, esc,
 		};
 	}
 }());
