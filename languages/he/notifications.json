@@ -1,0 +1,6 @@
+{
+	"notificationType-repoview-release": "התראות על שינויים בפרויקט GitHub (גרסה חדשה)",
+	"notificationType-repoview-opened": "התראות על בעיות חדשות בפרויקט GitHub",
+	"notificationType-repoview-resolved": "התראות על בעיות שנפתרו בפרויקט GitHub",
+	"notificationType-repoview-declined": "התראות על בעיות שלא ייפתרו בפרויקט GitHub"
+}

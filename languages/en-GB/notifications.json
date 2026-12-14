@@ -1,0 +1,6 @@
+{
+	"notificationType-repoview-release": "Changes in a GitHub project (new release)",
+	"notificationType-repoview-opened": "New issues in a GitHub project",
+	"notificationType-repoview-resolved": "Issues resolved in a GitHub project",
+	"notificationType-repoview-declined": "Issues that will not be handled in a GitHub project"
+}

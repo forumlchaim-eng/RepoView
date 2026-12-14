@@ -35,9 +35,14 @@ div.repoview-embed {
 			flex: 1 1 auto;
 		}
 
-		.repoview-translate {
+		.repoview-translate,
+		.repoview-bell {
 			flex-shrink: 0;
 		}
+	}
+
+	.repoview-bell-menu {
+		min-width: 16rem;
 	}
 
 	.modal-body {
@@ -92,6 +97,26 @@ div.repoview-embed {
 		overflow-y: auto;
 		padding: 0.75rem 1rem;
 		overflow-wrap: anywhere;
+		white-space: pre-wrap;
+	}
+
+	// the discussion under an issue: a quiet vertical line, one block per comment
+	.repoview-comment {
+		border-inline-start: 3px solid var(--bs-border-color);
+		margin-bottom: 1rem;
+		padding-inline-start: 0.75rem;
+
+		.repoview-comment-body {
+			max-height: 30vh;
+		}
+	}
+
+	.repoview-summary-text {
+		background: var(--bs-tertiary-bg);
+		border-radius: 0.5rem;
+		line-height: 1.7;
+		overflow-wrap: anywhere;
+		padding: 0.9rem 1.1rem;
 		white-space: pre-wrap;
 	}
 }
