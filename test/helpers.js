@@ -53,6 +53,12 @@ function makeDb() {
 			objs.set(k, cur);
 			return parseInt(cur[f], 10);
 		},
+		async deleteObjectField(k, f) {
+			const o = objs.get(k);
+			if (o) {
+				delete o[f];
+			}
+		},
 		async delete(k) {
 			objs.delete(k);
 			sets.delete(k);
