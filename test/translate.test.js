@@ -13,7 +13,7 @@ function use(cfg) {
 	settings.invalidate();
 }
 
-const GOOGLE = { translateProvider: 'google', translateApiKey: 'KEY-123', translateMonthlyChars: '100000' };
+const GOOGLE = { translateEnabled: true, translateProvider: 'google', translateApiKey: 'KEY-123', translateMonthlyChars: '100000' };
 
 // a fake service: marks every piece so we can see exactly what was sent
 function google(call) {
@@ -82,7 +82,7 @@ test('translates only prose, keeps code/links/numbers, skips text already in the
 });
 
 test('LibreTranslate: array request/response, optional key, configured address', async () => {
-	use({ translateProvider: 'libretranslate', libreUrl: 'https://lt.example.com', translateApiKey: 'LK', translateMonthlyChars: '0' });
+	use({ translateEnabled: true, translateProvider: 'libretranslate', libreUrl: 'https://lt.example.com', translateApiKey: 'LK', translateMonthlyChars: '0' });
 	const calls = mockFetch((call) => {
 		const body = JSON.parse(call.opts.body);
 		return response(200, { translatedText: body.q.map(q => `<${q}>`) });
@@ -126,7 +126,7 @@ test('failures are reported and nothing wrong is saved', async () => {
 test('disabled or unknown target', async () => {
 	use({ translateProvider: '' });
 	await assert.rejects(() => tr.translateTexts(['x y z'], 'en'), e => e.code === 'disabled');
-	use({ translateProvider: 'google', translateApiKey: '' });
+	use({ translateEnabled: true, translateProvider: 'google', translateApiKey: '' });
 	await assert.rejects(() => tr.translateTexts(['x y z'], 'en'), e => e.code === 'disabled');
 	use(GOOGLE);
 	await assert.rejects(() => tr.translateTexts(['x y z'], 'fr'), e => e.code === 'bad_target');
