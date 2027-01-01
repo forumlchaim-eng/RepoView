@@ -118,6 +118,18 @@
 				</div>
 
 				<div class="mb-4">
+					<h5 class="fw-bold">{{tx("repoview:admin.personal")}}</h5>
+					<p class="form-text">{{tx("repoview:admin.personal-help")}}</p>
+					<div class="mb-3">
+						<label class="form-label" for="personalEngines">{{tx("repoview:admin.personal-select")}}</label>
+						<select id="personalEngines" name="personalEngines" class="form-select">
+							<option value="on">{{tx("repoview:admin.personal-on")}}</option>
+							<option value="off">{{tx("repoview:admin.personal-off")}}</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="mb-4">
 					<h5 class="fw-bold">{{tx("repoview:admin.permissions")}}</h5>
 					<div class="mb-3">
 						<label class="form-label" for="allowedGroups">{{tx("repoview:admin.groups")}}</label>
